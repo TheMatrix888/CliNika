@@ -8,7 +8,6 @@ from app import App
 
 from logger import logger_init
 
-
 cwd = Path.cwd()
 file_manager = FileManager(cwd)
 table_registry = TableRegistry()
