@@ -1,13 +1,15 @@
 from abc import abstractmethod, ABC
+from copy import copy
+from datetime import datetime, date
 from pathlib import Path
 import re
-from openpyxl import load_workbook
 from loguru import logger
-from datetime import datetime, date
+from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 
 
 def resolve_date(value) -> datetime | None:
-    if isinstance(value, datetime):
+    if isinstance(value, datetime) or isinstance(value, date):
         return value
     match = re.search(r"\d{2}\.\d{2}\.\d{4}", value)
     if match:
@@ -42,22 +44,22 @@ STAFF_MAP = {
 
 STAFF_COLUMNS_MAP = {
     "Вячеслав": (2, 3),  # B (нал), C (бн)
-    "Оля": (4, 5),       # D (нал), E (бн)
-    "Таня": (6, 7),      # F (нал), G (бн)  (Маркиянчик)
-    "Элла": (8, 9),      # H (нал), I (бн)  (Томилова)
-    "Анна": (10, 11),    # J (нал), K (бн)  (Бабенкова)
+    "Оля": (4, 5),  # D (нал), E (бн)
+    "Таня": (6, 7),  # F (нал), G (бн)  (Маркиянчик)
+    "Элла": (8, 9),  # H (нал), I (бн)  (Томилова)
+    "Анна": (10, 11),  # J (нал), K (бн)  (Бабенкова)
 }
 
 
-def normalize_person(name: str | None) -> str | None:
-    if not name:
+def normalize_person(raw_name: str | None) -> str | None:
+    if not raw_name:
         return None
-    s = str(name).lower().strip()
-    if "хижа" in s:
+    name = str(raw_name).lower().strip()
+    if "хижа" in name:
         return None
-    for k, v in STAFF_MAP.items():
-        if k in s:
-            return v
+    for staff_name, normalized_name in STAFF_MAP.items():
+        if staff_name in name:
+            return normalized_name
     return None
 
 
@@ -244,6 +246,30 @@ class Salaries(UniqueTable):
 
     def __init__(self, path: Path):
         super().__init__(path)
+        self._column_templates = {}
+
+    def _get_template_styles(self, worksheet):
+        if self._column_templates:
+            return self._column_templates
+
+        templates = {}
+        for col in range(1, 16):
+            for r in range(worksheet.max_row, 0, -1):
+                c = worksheet.cell(row=r, column=col)
+                if c.value is not None and c.has_style and c.style_id != 0:
+                    templates[col] = c
+                    break
+        self._column_templates = templates
+        return templates
+
+    @staticmethod
+    def _apply_style(src_cell, dst_cell):
+        if src_cell and src_cell.has_style:
+            dst_cell.font = copy(src_cell.font)
+            dst_cell.fill = copy(src_cell.fill)
+            dst_cell.border = copy(src_cell.border)
+            dst_cell.alignment = copy(src_cell.alignment)
+            dst_cell.number_format = src_cell.number_format
 
     def load(self):
         workbook = load_workbook(self.path, data_only=True)
@@ -286,6 +312,8 @@ class Salaries(UniqueTable):
             self.open()
 
         worksheet = self.workbook.active
+        templates = self._get_template_styles(worksheet)
+
         date_rows = [
             cell.row
             for cell in worksheet["A"]
@@ -293,29 +321,32 @@ class Salaries(UniqueTable):
         ]
         next_row = max(date_rows) + 1 if date_rows else 3
 
-        dt_val = (
+        datetime_value = (
             datetime(record_date.year, record_date.month, record_date.day, 0, 0)
             if isinstance(record_date, date) and not isinstance(record_date, datetime)
             else record_date
         )
-        worksheet.cell(row=next_row, column=1, value=dt_val)
 
-        for person, (cash_col, cashless_col) in STAFF_COLUMNS_MAP.items():
-            sal = staff_salaries.get(person, {})
-            cash_val = sal.get("cash")
-            cashless_val = sal.get("cashless")
+        date_coord = f"{get_column_letter(1)}{next_row}"
+        worksheet[date_coord] = datetime_value.date()
+        self._apply_style(templates.get(1), worksheet[date_coord])
 
-            if cash_val is not None and cash_val > 0:
-                worksheet.cell(row=next_row, column=cash_col, value=round(cash_val, 2))
-            else:
-                worksheet.cell(row=next_row, column=cash_col, value=None)
+        for person, (cash_column, cashless_column) in STAFF_COLUMNS_MAP.items():
+            salary = staff_salaries.get(person, {})
+            cash_value = salary.get("cash")
+            cashless_value = salary.get("cashless")
 
-            if cashless_val is not None and cashless_val > 0:
-                worksheet.cell(row=next_row, column=cashless_col, value=round(cashless_val, 2))
-            else:
-                worksheet.cell(row=next_row, column=cashless_col, value=None)
+            if cash_value is not None and cash_value > 0:
+                cash_coord = f"{get_column_letter(cash_column)}{next_row}"
+                worksheet[cash_coord] = round(cash_value, 2)
+                self._apply_style(templates.get(cash_column), worksheet[cash_coord])
 
-        self.last_date = dt_val
+            if cashless_value is not None and cashless_value > 0:
+                cashless_coord = f"{get_column_letter(cashless_column)}{next_row}"
+                worksheet[cashless_coord] = round(cashless_value, 2)
+                self._apply_style(templates.get(cashless_column), worksheet[cashless_coord])
+
+        self.last_date = datetime_value
 
 
 class FeedStock(UniqueTable):

@@ -155,7 +155,7 @@ class TableRegistry:
         end_date = self.end_date()
         salaries_table = self.unique_tables.get(Salaries)
         if not salaries_table:
-            logger.error("Таблица Salaries (ИТОГИ) не найдена!")
+            logger.error("Таблица зарплат не найдена!")
             return
 
         cur = current_date.date() if hasattr(current_date, "date") else current_date
@@ -172,34 +172,36 @@ class TableRegistry:
             day_tables = self.daily_tables.get(cur, [])
             if not day_tables:
                 cur += timedelta(days=1)
+                logger.warning(f"Пропущена дата {cur.date()} - нету ежедневных таблиц с этой датой")
                 continue
 
             day_doctors = defaultdict(lambda: {"cash": 0.0, "cashless": 0.0})
             day_admins = defaultdict(lambda: {"cash": 0.0, "cashless": 0.0})
             active_admin = None
 
+            # TODO Change using ALIASES
             for table in day_tables:
                 is_cash = isinstance(table, (DailyCash, DailyCashUS)) or (
                     "нал" in table.path.stem.lower() and "безнал" not in table.path.stem.lower()
                 )
 
-                norm_doc = normalize_person(table.doctor)
-                norm_adm = normalize_person(table.admin)
+                norm_doctor = normalize_person(table.doctor)
+                norm_admin = normalize_person(table.admin)
 
                 # If doctor worked alone (not Хижа), doctor is acting admin
-                if norm_doc and not table.admin and "хижа" not in str(table.doctor).lower():
-                    norm_adm = norm_doc
+                if norm_doctor and not table.admin and "хижа" not in str(table.doctor).lower():
+                    norm_admin = norm_doctor
 
-                if norm_adm:
-                    active_admin = norm_adm
+                if norm_admin:
+                    active_admin = norm_admin
 
-                if norm_doc:
+                if norm_doctor:
                     if is_cash:
-                        day_doctors[norm_doc]["cash"] += float(table.doctor_salary or 0)
+                        day_doctors[norm_doctor]["cash"] += float(table.doctor_salary or 0)
                     else:
-                        day_doctors[norm_doc]["cashless"] += float(table.doctor_salary or 0)
+                        day_doctors[norm_doctor]["cashless"] += float(table.doctor_salary or 0)
 
-                target_adm = norm_adm or active_admin
+                target_adm = norm_admin or active_admin
                 if target_adm:
                     if is_cash:
                         day_admins[target_adm]["cash"] += float(getattr(table, "admin_pharmacy_bonus", 0) or 0)
@@ -224,9 +226,9 @@ class TableRegistry:
             if active_admin:
                 day_admins[active_admin]["cash"] += 2500.0
 
-            for adm_name, sal in day_admins.items():
-                day_staff[adm_name]["cash"] += sal["cash"]
-                day_staff[adm_name]["cashless"] += sal["cashless"]
+            for admin_name, sal in day_admins.items():
+                day_staff[admin_name]["cash"] += sal["cash"]
+                day_staff[admin_name]["cashless"] += sal["cashless"]
 
             salaries_table.add_record(cur, day_staff)
             records_count += 1
