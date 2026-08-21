@@ -12,7 +12,7 @@ def logger_init(cwd: Path, textbox_sink: Callable):
     log_dir = cwd / "logs"
     log_dir.mkdir(exist_ok=True)
 
-    logger.remove(0)
+    logger.remove()
     logger.add(
         sink = log_dir / f"{date.today().strftime("%d.%m.%Y")}.log",
         level="DEBUG",
