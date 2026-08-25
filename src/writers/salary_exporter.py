@@ -17,7 +17,7 @@ def _get_employees_columns_mapping(ws: Worksheet) -> dict[str, int]:
 
 class SalaryExporter:
     @staticmethod
-    def export_salaries(salary_report: SalaryReport, salaries_table: SalariesTable):
+    def export_salaries(salary_report: SalaryReport, salaries_table: SalariesTable) -> None:
         try:
             wb = load_workbook(salary_report.path)
         except PermissionError:
@@ -33,11 +33,12 @@ class SalaryExporter:
 
             write_cell(ws, current_row, 1, record.date)
 
-            for employee, col in employees_mapping.items():
-                for salary in record.salaries:
-                    if salary.employee == employee:
-                        write_cell(ws, current_row, col, salary.cash)
-                        write_cell(ws, current_row, col + 1, salary.cashless)
+            for salary in record.salaries:
+                col = employees_mapping.get(salary.employee)
+                if col:
+                    write_cell(ws, current_row, col, salary.cash)
+                    write_cell(ws, current_row, col + 1, salary.cashless)
+                    
         wb.save(salary_report.path)
         logger.info("Таблицы заполнены!")
         return None

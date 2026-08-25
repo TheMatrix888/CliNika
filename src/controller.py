@@ -20,16 +20,15 @@ JobTypes = Literal[
 
 
 class Controller:
-    def __init__(self):
+    def __init__(self) -> None:
         self.file_scanner = FileScanner()
-
         self.employees: list[Employee] = []
         self.report_paths: list[Path] = []
         self.reports: Reports | None = None
         self.salaries_table: SalariesTable | None = None
 
-    def start_job(self, job_name: JobTypes, on_complete: Callable | None):
-        def worker():
+    def start_job(self, job_name: JobTypes, on_complete: Callable[[], None] | None = None) -> None:
+        def worker() -> None:
             try:
                 match job_name:
                     case "load_config":
@@ -45,14 +44,16 @@ class Controller:
                             logger.debug("Loading files")
                             report_loader = ReportLoader()
                             self.reports = report_loader.load_reports(self.report_paths)
-                            self.salaries_path = report_loader
                     case "calculate":
-                        if self.reports:
-                            logger.debug("Calculating")
+                        if self.reports and self.reports.salary_report:
+                            logger.debug("Calculating salaries")
                             salary_calculator = SalaryCalculator(self.employees)
-                            self.salaries_table = salary_calculator.calculate(self.reports.salary_report.next_date, self.reports.daily_reports)
+                            self.salaries_table = salary_calculator.calculate(
+                                self.reports.salary_report.next_date,
+                                self.reports.daily_reports
+                            )
                     case "fill_tables":
-                        if self.salaries_table:
+                        if self.salaries_table and self.reports and self.reports.salary_report:
                             logger.debug("Filling tables")
                             salary_exporter = SalaryExporter()
                             salary_exporter.export_salaries(self.reports.salary_report, self.salaries_table)

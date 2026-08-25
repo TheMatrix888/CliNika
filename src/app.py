@@ -1,10 +1,11 @@
 from queue import Queue
 import customtkinter as ctk
+
 from src.controller import Controller
 
 
 class App(ctk.CTk):
-    def __init__(self, log_queue: Queue, controller: Controller):
+    def __init__(self, log_queue: Queue, controller: Controller) -> None:
         super().__init__()
         self.log_queue = log_queue
         self.controller = controller
@@ -16,7 +17,7 @@ class App(ctk.CTk):
             command=self.find_files,
             font=ctk.CTkFont(size=20)
         )
-        self.load_files = ctk.CTkButton(
+        self.load_files_button = ctk.CTkButton(
             self,
             text="Загрузить файлы",
             command=self.load_files,
@@ -42,21 +43,22 @@ class App(ctk.CTk):
         self.textbox_tag_config()
         self.layout_elements()
         self.poll_log_queue()
+        
         self.controller.start_job("load_config", None)
 
-    def window_init(self):
+    def window_init(self) -> None:
         self.geometry("1280x600")
         self.title("CliNika")
 
-    def textbox_tag_config(self):
+    def textbox_tag_config(self) -> None:
         self.textbox.tag_config("INFO", foreground="white")
         self.textbox.tag_config("WARNING", foreground="gold")
         self.textbox.tag_config("ERROR", foreground="red")
         self.textbox.tag_config("CRITICAL", foreground="red")
 
-    def layout_elements(self):
+    def layout_elements(self) -> None:
         self.find_files_button.grid(row=0, column=0, padx=10, pady=10, sticky="nsew")
-        self.load_files.grid(row=1, column=0, padx=10, pady=10, sticky="nsew")
+        self.load_files_button.grid(row=1, column=0, padx=10, pady=10, sticky="nsew")
         self.calculate_button.grid(row=2, column=0, padx=10, pady=10, sticky="nsew")
         self.fill_tables_button.grid(row=3, column=0, padx=10, pady=10, sticky="nsew")
         self.textbox.grid(row=0, column=1, rowspan=4, padx=10, pady=10, sticky="nsew")
@@ -69,7 +71,7 @@ class App(ctk.CTk):
         self.grid_rowconfigure(2, weight=1)
         self.grid_rowconfigure(3, weight=1)
 
-    def poll_log_queue(self):
+    def poll_log_queue(self) -> None:
         try:
             while not self.log_queue.empty():
                 level, message = self.log_queue.get_nowait()
@@ -79,41 +81,27 @@ class App(ctk.CTk):
                     self.textbox.insert("end", f"{message}\n", level)
                 self.textbox.see("end")
         finally:
-            # noinspection PyTypeChecker
             self.after(50, self.poll_log_queue)
 
-    def textbox_sink(self, message):
-        record = message.record
-        level = record["level"].name
-
-        if not record["message"]:
-            self.textbox.insert("end", "\n")
-        else:
-            self.textbox.insert(
-                "end",
-                f"{record['message']}\n",
-                level,
-            )
-
-    def enable_input(self):
+    def enable_input(self) -> None:
         self.accept_input = True
 
-    def find_files(self):
+    def find_files(self) -> None:
         if self.accept_input:
             self.accept_input = False
             self.controller.start_job("find_files", self.enable_input)
 
-    def load_files(self):
+    def load_files(self) -> None:
         if self.accept_input:
             self.accept_input = False
             self.controller.start_job("load_files", self.enable_input)
 
-    def calculate(self):
+    def calculate(self) -> None:
         if self.accept_input:
             self.accept_input = False
             self.controller.start_job("calculate", self.enable_input)
 
-    def fill_tables(self):
+    def fill_tables(self) -> None:
         if self.accept_input:
             self.accept_input = False
             self.controller.start_job("fill_tables", self.enable_input)

@@ -19,8 +19,9 @@ class SalaryCalculator:
             return None
         return self.name_map.get(name)
 
-    def _is_owner(self, name: str):
-        return self.position_by_name.get(name).lower() == "owner"
+    def _is_owner(self, name: str) -> bool:
+        pos = self.position_by_name.get(name)
+        return pos.lower() == "owner" if pos else False
 
     def calculate(self, start_date: date, daily_reports: dict[date, list[DailyReport]]) -> SalariesTable | None:
         salaries_records: list[SalariesRecord] = []

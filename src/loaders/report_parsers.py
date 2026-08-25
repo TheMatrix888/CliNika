@@ -74,13 +74,22 @@ class StaffConfigParser:
         if not wb:
             return None
         ws = wb.active
-        employees : list[Employee] = []
-        for name, aliases, min_salary, position in ws.iter_rows(2, max_col=4, values_only=True):
+        employees: list[Employee] = []
+        for name, aliases_raw, min_salary, position in ws.iter_rows(2, max_col=4, values_only=True):
+            if not name:
+                continue
+
+            aliases_clean = [
+                a.strip() 
+                for a in str(aliases_raw).lower().split(",") 
+                if a.strip()
+            ]
+            
             employees.append(Employee(
-                name.lower(),
-                aliases.lower().strip().split(","),
-                min_salary,
-                position.lower(),
+                name=str(name).lower().strip(),
+                aliases=aliases_clean,
+                min_salary=float(min_salary) if min_salary else 0.0,
+                position=str(position).lower().strip() if position else "unknown",
             ))
         wb.close()
         return employees
@@ -94,12 +103,12 @@ class BaseReportParser(ABC):
         return matches_tags(path.name, self.tags)
 
     @abstractmethod
-    def parse(self, path: Path):
-        ...
+    def parse(self, path: Path) -> Any:
+        pass
 
 
 class DailyReportParser(BaseReportParser):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__([
             "наличка",
             "нал",
@@ -123,39 +132,42 @@ class DailyReportParser(BaseReportParser):
         else:
             doctor = staff.strip().lower()
 
-        doctor_salary = ws["R7"].value
-        admin_pharmacy_bonus = ws["R15"].value
+        doctor_salary = ws["R7"].value or 0.0
+        admin_pharmacy_bonus = ws["R15"].value or 0.0
 
         wb.close()
 
         report_date = resolve_date(path.parent.name)
+        if not report_date:
+            logger.warning(f"Не удалось определить дату для файла {path.stem} из папки {path.parent.name}")
+            
         cashless_tags = ["безнал"]
         cashless = matches_tags(path.name, cashless_tags)
         ultrasound_tags = ["узи"]
         ultrasound = matches_tags(path.name, ultrasound_tags)
+        
         return DailyReport(
-            path,
-            report_date,
-            doctor,
-            admin,
-            doctor_salary,
-            admin_pharmacy_bonus,
-            cashless,
-            ultrasound,
+            path=path,
+            date=report_date,
+            doctor=doctor,
+            admin=admin,
+            doctor_salary=float(doctor_salary),
+            admin_pharmacy_bonus=float(admin_pharmacy_bonus),
+            cashless=cashless,
+            ultrasound=ultrasound,
         )
 
 
 class SalaryReportParser(BaseReportParser):
-    def __init__(self):
-        super().__init__([
-            "итоги"
-        ])
+    def __init__(self) -> None:
+        super().__init__(["итоги"])
 
     def parse(self, path: Path) -> SalaryReport | None:
         wb = try_load_workbook(path, f"Закройте файл {path.stem} и повторите загрузку")
         if not wb:
             return None
         ws = wb.active
+        
         date_rows = [
             row[0].row
             for row in ws.iter_rows(min_col=1, max_col=1)
@@ -166,14 +178,14 @@ class SalaryReportParser(BaseReportParser):
 
         wb.close()
         return SalaryReport(
-            path,
-            last_row,
-            last_date,
+            path=path,
+            last_row=last_row,
+            last_date=last_date,
         )
 
 
 class ReportParserRegistry:
-    def __init__(self):
+    def __init__(self) -> None:
         self.parsers: list[BaseReportParser] = [
             DailyReportParser(),
             SalaryReportParser(),
@@ -182,7 +194,7 @@ class ReportParserRegistry:
     def find_parser(self, path: Path) -> BaseReportParser | None:
         for parser in self.parsers:
             if parser.can_handle(path):
-                logger.debug(f"Table {path.stem} routed to {parser.__class__.__name__}")
+                logger.debug(f"Таблица {path.stem} отнесена к {parser.__class__.__name__}")
                 return parser
         logger.warning(f"Таблица {path.stem} не распознана")
         return None

@@ -21,4 +21,4 @@ LOG_DIR.mkdir(parents=True, exist_ok=True)
 REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
 STAFF_FILE = CONFIG_DIR / "staff.xlsx"
-LOG_FILE = LOG_DIR / f"{date.today().strftime("%d.%m.%Y")}.log"
+LOG_FILE = LOG_DIR / f"{date.today().strftime('%d.%m.%Y')}.log"
