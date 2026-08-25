@@ -1,21 +1,18 @@
-import sys
-from pathlib import Path
+from queue import Queue
 from loguru import logger
 
-from file_manager import FileManager
-from table_registry import TableRegistry
-from app import App
-from logger import logger_init
+from src.app import App
+from src.controller import Controller
+from src.logger import logger_init
 
 
 def main():
-    cwd = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path.cwd()
-    file_manager = FileManager(cwd)
-    table_registry = TableRegistry()
+    log_queue = Queue()
+    logger_init(log_queue)
 
-    app = App(file_manager, table_registry)
+    controller = Controller()
+    app = App(log_queue, controller)
 
-    logger_init(cwd, app.textbox_sink)
     logger.info("Startup")
 
     app.mainloop()

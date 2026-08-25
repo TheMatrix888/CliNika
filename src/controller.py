@@ -1,0 +1,66 @@
+from pathlib import Path
+from typing import Callable, Literal
+from threading import Thread
+from loguru import logger
+
+from src.loaders.file_scanner import FileScanner
+from src.loaders.report_loader import ReportLoader
+from src.loaders.report_parsers import StaffConfigParser
+from src.models import Employee, Reports, SalariesTable
+from src.services.salary_calculator import SalaryCalculator
+from src.writers.salary_exporter import SalaryExporter
+
+JobTypes = Literal[
+    "load_config",
+    "find_files",
+    "load_files",
+    "calculate",
+    "fill_tables",
+]
+
+
+class Controller:
+    def __init__(self):
+        self.file_scanner = FileScanner()
+
+        self.employees: list[Employee] = []
+        self.report_paths: list[Path] = []
+        self.reports: Reports | None = None
+        self.salaries_table: SalariesTable | None = None
+
+    def start_job(self, job_name: JobTypes, on_complete: Callable | None):
+        def worker():
+            try:
+                match job_name:
+                    case "load_config":
+                        logger.debug("Loading config")
+                        staff_config_parser = StaffConfigParser()
+                        self.employees = staff_config_parser.parse()
+                    case "find_files":
+                        logger.debug("Finding files")
+                        self.file_scanner.update_paths()
+                        self.report_paths = self.file_scanner.get_paths()
+                    case "load_files":
+                        if self.report_paths:
+                            logger.debug("Loading files")
+                            report_loader = ReportLoader()
+                            self.reports = report_loader.load_reports(self.report_paths)
+                            self.salaries_path = report_loader
+                    case "calculate":
+                        if self.reports:
+                            logger.debug("Calculating")
+                            salary_calculator = SalaryCalculator(self.employees)
+                            self.salaries_table = salary_calculator.calculate(self.reports.salary_report.next_date, self.reports.daily_reports)
+                    case "fill_tables":
+                        if self.salaries_table:
+                            logger.debug("Filling tables")
+                            salary_exporter = SalaryExporter()
+                            salary_exporter.export_salaries(self.reports.salary_report, self.salaries_table)
+            except Exception:
+                logger.exception("Критическая ошибка, отправьте файл логов")
+                raise
+            finally:
+                if on_complete:
+                    on_complete()
+
+        Thread(target=worker, daemon=True).start()
