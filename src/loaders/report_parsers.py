@@ -70,7 +70,12 @@ def resolve_date(value: Any) -> date | None:
 class StaffConfigParser:
     @staticmethod
     def parse() -> list[Employee] | None:
-        wb = try_load_workbook(STAFF_FILE, f"Закройте файл {STAFF_FILE.stem} и перезагрузите программу")
+        try:
+            wb = try_load_workbook(STAFF_FILE, f"Закройте файл {STAFF_FILE.stem} и перезагрузите программу")
+        except FileNotFoundError:
+            logger.error("Не найден staff.xlsx, добавьте таблицу в папку config и перезагрузите программу")
+            return None
+
         if not wb:
             return None
         ws = wb.active
@@ -80,11 +85,11 @@ class StaffConfigParser:
                 continue
 
             aliases_clean = [
-                a.strip() 
-                for a in str(aliases_raw).lower().split(",") 
+                a.strip()
+                for a in str(aliases_raw).lower().split(",")
                 if a.strip()
             ]
-            
+
             employees.append(Employee(
                 name=str(name).lower().strip(),
                 aliases=aliases_clean,
@@ -140,12 +145,12 @@ class DailyReportParser(BaseReportParser):
         report_date = resolve_date(path.parent.name)
         if not report_date:
             logger.warning(f"Не удалось определить дату для файла {path.stem} из папки {path.parent.name}")
-            
+
         cashless_tags = ["безнал"]
         cashless = matches_tags(path.name, cashless_tags)
         ultrasound_tags = ["узи"]
         ultrasound = matches_tags(path.name, ultrasound_tags)
-        
+
         return DailyReport(
             path=path,
             date=report_date,
@@ -167,7 +172,7 @@ class SalaryReportParser(BaseReportParser):
         if not wb:
             return None
         ws = wb.active
-        
+
         date_rows = [
             row[0].row
             for row in ws.iter_rows(min_col=1, max_col=1)

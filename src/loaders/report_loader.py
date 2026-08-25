@@ -11,7 +11,7 @@ from src.models import Reports, SalaryReport, DailyReport
 
 class ReportLoader:
     @staticmethod
-    def load_reports(paths: list[Path]) -> Reports:
+    def load_reports(paths: list[Path]) -> Reports | None:
         report_parser_registry = ReportParserRegistry()
         daily_reports: dict[date, list[DailyReport]] = defaultdict(list)
         cash, cashless, ultrasound = 0, 0, 0
@@ -55,8 +55,9 @@ class ReportLoader:
                 ReportLoader._check_missing_dates(daily_reports, salary_report.next_date, last_daily_report_date)
             else:
                 logger.error("Даты уже заполнены")
-                logger.error(f"Зарплаты {salary_report.next_date.strftime('%d.%m.%Y')}")
+                logger.error(f"Зарплаты {salary_report.last_date.strftime('%d.%m.%Y')}")
                 logger.error(f"Ежедневные таблицы {last_daily_report_date.strftime('%d.%m.%Y')}")
+                return
         return Reports(
             salary_report,
             daily_reports,

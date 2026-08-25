@@ -1,15 +1,15 @@
 from pathlib import Path
 from loguru import logger
-from src.config import REPORTS_DIR
 
 
 class FileScanner:
-    def __init__(self) -> None:
+    def __init__(self, reports_dir: Path) -> None:
         self.table_paths: list[Path] = []
+        self.reports_dir = reports_dir
 
     def update_paths(self) -> None:
         self.table_paths = [
-            path for path in REPORTS_DIR.rglob("*.xlsx")
+            path for path in self.reports_dir.rglob("*.xlsx")
             if not path.name.startswith("~")
         ]
         logger.info(f"Найдено {len(self.table_paths)} таблиц")

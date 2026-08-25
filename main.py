@@ -1,5 +1,4 @@
 from queue import Queue
-from loguru import logger
 
 from src.app import App
 from src.controller import Controller
@@ -12,8 +11,6 @@ def main():
 
     controller = Controller()
     app = App(log_queue, controller)
-
-    logger.info("Startup")
 
     app.mainloop()
 
